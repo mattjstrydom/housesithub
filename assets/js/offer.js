@@ -1,7 +1,7 @@
 /* Launch offer. The live numbers come from /api/offer, which reads the EARLYBIRD promotion code in Stripe
    (spots left = its redemption limit minus times redeemed), so spots drop on real sales with no deploy.
    The values below are only the fallback shown if that request fails. Keep the price in step with the code in Stripe. */
-window.HSH_OFFER = { regular: 67, launch: 47, total: 25, spotsLeft: 19, price: 47 };
+window.HSH_OFFER = { regular: 67, launch: 47, total: 25, spotsLeft: 24, price: 47 };
 
 // Campaign tags (utm_* and ad click ids): read from the URL, remembered for this tab, and sent to checkout
 // so each sale can be tied to its campaign in Stripe.
