@@ -11,7 +11,7 @@ const COURSE_PRODUCT_ID = "prod_UxeARD5xcwcojV";
 
 const SITE_ORIGIN = "https://www.housesithub.com";
 const APEX_HOST = "housesithub.com";
-const OFFER = { regular: 67, launch: 47, total: 20, code: "EARLYBIRD" };
+const OFFER = { regular: 67, launch: 47, total: 25, code: "EARLYBIRD" };
 
 // The EARLYBIRD promotion code in Stripe IS the launch offer: it gives $47, and its redemption count is the
 // number of spots sold. Stripe turns it off by itself at max_redemptions, after which buyers pay $67.
@@ -49,7 +49,7 @@ async function offer(request, env) {
   try {
     const p = await getPromo(env.STRIPE_SECRET_KEY);
     if (!p) return json(503, { error: "no_code" });
-    const total = p.max_redemptions || OFFER.total;
+    const total = OFFER.total; // shown total; keep the code's max redemptions in Stripe at this number
     const spotsLeft = p.active ? Math.max(0, total - (p.times_redeemed || 0)) : 0;
     return json(200, { regular: OFFER.regular, launch: OFFER.launch, total, spotsLeft }, { "cache-control": "public, max-age=60" });
   } catch (e) {
