@@ -524,3 +524,5 @@ h3 { font-size: 1.3rem; letter-spacing: -.015em; line-height: 1.2; }
 .progress-top b { color: #fff; }
 
 .plan .progress { margin-top: 14px; }
+
+[hidden] { display: none !important; }

@@ -38,6 +38,12 @@
     els.error.hidden = !msg;
   }
 
+  // Campaign tags (utm_*, click ids) travel with the session request so the sale is attributable
+  function post() {
+    var t = window.hshTracking ? window.hshTracking() : {};
+    return { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(t) };
+  }
+
   // ---------- fallback to the hosted Stripe page ----------
   var fellBack = false;
   function hosted() {
@@ -46,7 +52,7 @@
     els.loading.hidden = true;
     els.form.hidden = true;
     els.fallback.hidden = false;
-    fetch('/api/create-checkout-session', { method: 'POST' })
+    fetch('/api/create-checkout-session', post())
       .then(function (r) { return r.json(); })
       .then(function (d) { if (d && d.url) window.location.href = d.url; else throw new Error('no url'); })
       .catch(function () {
@@ -114,7 +120,7 @@
   var fonts = [{ cssSrc: 'https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&display=swap' }];
 
   function start() {
-    fetch('/api/checkout-session', { method: 'POST' })
+    fetch('/api/checkout-session', post())
       .then(function (r) { return r.ok ? r.json() : Promise.reject(new Error('session')); })
       .then(function (cfg) {
         if (!cfg || !cfg.clientSecret || !cfg.publishableKey) throw new Error('config');

@@ -10,35 +10,63 @@ function json(status, body, extra) {
 const COURSE_PRODUCT_ID = "prod_UxeARD5xcwcojV";
 
 const SITE_ORIGIN = "https://www.housesithub.com";
-// Cache the promo lookup so each click doesn't cost two Stripe round trips.
-// ponytail: per-isolate cache, 5 min; a code created/disabled in Stripe takes up to 5 min to show.
-let promoCache = { id: null, at: 0 };
+const APEX_HOST = "housesithub.com";
+const OFFER = { regular: 67, launch: 47, total: 20, code: "EARLYBIRD" };
 
-async function findActivePromo(secret, code) {
-  const promoRes = await fetch(
-    "https://api.stripe.com/v1/promotion_codes?code=" + encodeURIComponent(code) + "&active=true&limit=1",
+// The EARLYBIRD promotion code in Stripe IS the launch offer: it gives $47, and its redemption count is the
+// number of spots sold. Stripe turns it off by itself at max_redemptions, after which buyers pay $67.
+// ponytail: per-isolate cache, 60s; a change in Stripe takes up to a minute to show.
+let promoCache = { promo: null, at: 0 };
+
+async function getPromo(secret) {
+  if (Date.now() - promoCache.at < 60 * 1000) return promoCache.promo;
+  const res = await fetch(
+    "https://api.stripe.com/v1/promotion_codes?code=" + encodeURIComponent(OFFER.code) + "&limit=1",
     { headers: { Authorization: "Bearer " + secret } },
   );
-  if (!promoRes.ok) return null;
-  const promo = await promoRes.json();
-  if (promo.data && promo.data.length > 0) {
-    return promo.data[0].id;
-  }
-  return null;
+  if (!res.ok) throw new Error("promo lookup " + res.status);
+  const body = await res.json();
+  const promo = (body.data && body.data[0]) || null;
+  if (!promo) console.error(OFFER.code + " promotion code does not exist in Stripe; buyers will be charged the full price");
+  promoCache = { promo, at: Date.now() };
+  return promo;
 }
 
-// Launch price: the EARLYBIRD promotion code ($47) is applied automatically while it is active in Stripe.
-// When it is deactivated (for example after the first 20 sales) buyers pay the regular $67.
+// Id of the promo to apply, or null when it is missing, off, or sold out.
 async function getPromoId(secret) {
   try {
-    if (Date.now() - promoCache.at > 5 * 60 * 1000) {
-      const id = await findActivePromo(secret, "EARLYBIRD");
-      if (!id) console.error("EARLYBIRD promotion code is missing or inactive in Stripe; buyers will be charged the full price");
-      promoCache = { id, at: Date.now() };
-    }
-    return promoCache.id;
+    const p = await getPromo(secret);
+    return p && p.active ? p.id : null;
   } catch {
     return null;
+  }
+}
+
+// Live launch-offer numbers for the website (assets/js/offer.js). Spots left = code limit minus Stripe's redemption count.
+async function offer(request, env) {
+  if (request.method !== "GET") return json(405, { error: "Method not allowed" }, { allow: "GET" });
+  if (!env.STRIPE_SECRET_KEY) return json(503, { error: "not_configured" });
+  try {
+    const p = await getPromo(env.STRIPE_SECRET_KEY);
+    if (!p) return json(503, { error: "no_code" });
+    const total = p.max_redemptions || OFFER.total;
+    const spotsLeft = p.active ? Math.max(0, total - (p.times_redeemed || 0)) : 0;
+    return json(200, { regular: OFFER.regular, launch: OFFER.launch, total, spotsLeft }, { "cache-control": "public, max-age=60" });
+  } catch (e) {
+    console.error("offer lookup failed", e && e.message);
+    return json(503, { error: "unavailable" });
+  }
+}
+
+// Ad attribution: the page forwards utm_* and click ids; we keep a whitelist as Stripe session metadata,
+// so every sale can be tied back to the campaign in the Stripe dashboard and webhooks.
+const TRACK_KEYS = ["utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content", "gclid", "fbclid"];
+async function addTracking(request, params) {
+  let body = {};
+  try { body = await request.json(); } catch { /* no body: nothing to forward */ }
+  for (const k of TRACK_KEYS) {
+    const v = body && typeof body[k] === "string" ? body[k].trim().slice(0, 200) : "";
+    if (v) params.set("metadata[" + k + "]", v);
   }
 }
 
@@ -59,9 +87,10 @@ async function customCheckout(request, env) {
   params.set("mode", "payment");
   params.set("line_items[0][quantity]", "1");
   params.set("line_items[0][price_data][currency]", "usd");
-  params.set("line_items[0][price_data][unit_amount]", "6700");
+  params.set("line_items[0][price_data][unit_amount]", String(OFFER.regular * 100));
   params.set("line_items[0][price_data][product]", env.STRIPE_PRODUCT_ID || COURSE_PRODUCT_ID);
   params.set("return_url", `${SITE_ORIGIN}/thank-you.html?session_id={CHECKOUT_SESSION_ID}`);
+  await addTracking(request, params);
   const promoId = await getPromoId(secret);
   if (promoId) params.set("discounts[0][promotion_code]", promoId);
   const res = await fetch("https://api.stripe.com/v1/checkout/sessions", {
@@ -97,10 +126,11 @@ async function checkout(request, env) {
   params.set("mode", "payment");
   params.set("line_items[0][quantity]", "1");
   params.set("line_items[0][price_data][currency]", "usd");
-  params.set("line_items[0][price_data][unit_amount]", "6700");
+  params.set("line_items[0][price_data][unit_amount]", String(OFFER.regular * 100));
   params.set("line_items[0][price_data][product]", product);
   params.set("success_url", `${origin}/thank-you.html?session_id={CHECKOUT_SESSION_ID}`);
   params.set("cancel_url", `${origin}/#pricing`);
+  await addTracking(request, params);
   const promoId = await getPromoId(secret);
   if (promoId) {
     params.set("discounts[0][promotion_code]", promoId);
@@ -144,15 +174,22 @@ async function verifySession(request, env) {
 
 export default {
   async fetch(request, env) {
+    const url = new URL(request.url);
+    // One canonical host (www), so analytics and ad traffic are not split across two origins.
+    if (url.hostname === APEX_HOST) {
+      return Response.redirect(SITE_ORIGIN + url.pathname + url.search, 301);
+    }
     // Course site (login, lessons, Stripe webhook). Returns null for every other route.
     const lms = await handleLms(request, env);
     if (lms) return lms;
-    const url = new URL(request.url);
     if (url.pathname === "/api/create-checkout-session") {
       return checkout(request, env);
     }
     if (url.pathname === "/api/checkout-session") {
       return customCheckout(request, env);
+    }
+    if (url.pathname === "/api/offer") {
+      return offer(request, env);
     }
     if (url.pathname === "/api/verify-session") {
       return verifySession(request, env);

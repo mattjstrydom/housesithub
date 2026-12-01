@@ -1,18 +1,55 @@
-/* Launch offer: the one place to change the price and the spots left.
-   When a spot sells, lower spotsLeft here and deploy. The home page and the checkout page both read this file.
-   The price itself is set by the EARLYBIRD promotion code in Stripe, so keep launch below in step with it. */
-window.HSH_OFFER = { regular: 67, launch: 47, total: 20, spotsLeft: 19 };
+/* Launch offer. The live numbers come from /api/offer, which reads the EARLYBIRD promotion code in Stripe
+   (spots left = its redemption limit minus times redeemed), so spots drop on real sales with no deploy.
+   The values below are only the fallback shown if that request fails. Keep the price in step with the code in Stripe. */
+window.HSH_OFFER = { regular: 67, launch: 47, total: 20, spotsLeft: 19, price: 47 };
 
-document.addEventListener('DOMContentLoaded', function () {
-  var o = window.HSH_OFFER;
-  var taken = o.total - o.spotsLeft;
-  var set = function (attr, value) {
-    document.querySelectorAll('[' + attr + ']').forEach(function (el) { el.textContent = String(value); });
-  };
-  set('data-spots-left', o.spotsLeft);
-  set('data-spots-total', o.total);
-  set('data-spots-taken', taken);
-  document.querySelectorAll('[data-spots-fill]').forEach(function (el) {
-    el.style.width = Math.round((taken / o.total) * 100) + '%';
+// Campaign tags (utm_* and ad click ids): read from the URL, remembered for this tab, and sent to checkout
+// so each sale can be tied to its campaign in Stripe.
+window.hshTracking = function () {
+  var keys = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content', 'gclid', 'fbclid'];
+  var out = {}, p = new URLSearchParams(location.search), saved = {};
+  try { saved = JSON.parse(sessionStorage.getItem('hsh_track') || '{}'); } catch (e) {}
+  keys.forEach(function (k) {
+    var v = p.get(k) || saved[k];
+    if (v) out[k] = v.slice(0, 200);
   });
-});
+  if (p.toString()) { try { sessionStorage.setItem('hsh_track', JSON.stringify(out)); } catch (e) {} }
+  return out;
+};
+window.hshTracking();
+
+(function () {
+  function apply() {
+    var o = window.HSH_OFFER;
+    var ended = o.spotsLeft <= 0;
+    o.price = ended ? o.regular : o.launch;
+    var set = function (attr, value) {
+      document.querySelectorAll('[' + attr + ']').forEach(function (el) { el.textContent = String(value); });
+    };
+    set('data-spots-left', o.spotsLeft);
+    set('data-spots-total', o.total);
+    set('data-spots-taken', o.total - o.spotsLeft);
+    document.querySelectorAll('[data-spots-fill]').forEach(function (el) {
+      el.style.width = Math.round(((o.total - o.spotsLeft) / o.total) * 100) + '%';
+    });
+    document.querySelectorAll('[data-buy]').forEach(function (el) {
+      el.textContent = el.getAttribute('data-buy') + o.price;
+    });
+    // Sold out: drop the launch wording and show the regular price
+    document.querySelectorAll('[data-launch]').forEach(function (el) { el.hidden = ended; });
+    document.querySelectorAll('[data-regular]').forEach(function (el) { el.hidden = !ended; });
+    if (ended) document.querySelectorAll('a[href="#launch-offer"]').forEach(function (a) { a.setAttribute('href', '#pricing'); });
+  }
+
+  document.addEventListener('DOMContentLoaded', function () {
+    apply();
+    fetch('/api/offer')
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) {
+        if (!d || typeof d.spotsLeft !== 'number') return;
+        Object.assign(window.HSH_OFFER, { total: d.total, spotsLeft: d.spotsLeft });
+        apply();
+      })
+      .catch(function () {});
+  });
+})();
