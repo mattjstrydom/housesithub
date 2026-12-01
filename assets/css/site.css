@@ -530,3 +530,4 @@ h3 { font-size: 1.3rem; letter-spacing: -.015em; line-height: 1.2; }
 .plan.main .countdown { color: var(--on-ink); } .plan.main .countdown b { color: #fff; }
 .price s, .offer h2 s { text-decoration-line: line-through; text-decoration-thickness: 3px; text-decoration-color: var(--accent); }
 .offer h2 s { opacity: .88; }
+.offer h2 s { opacity: 1; text-decoration-color: #fff; }
