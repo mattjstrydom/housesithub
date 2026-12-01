@@ -11,7 +11,8 @@ const COURSE_PRODUCT_ID = "prod_UxeARD5xcwcojV";
 
 const SITE_ORIGIN = "https://www.housesithub.com";
 const APEX_HOST = "housesithub.com";
-const OFFER = { regular: 67, launch: 47, total: 25, soldOutsideCode: 1, code: "EARLYBIRD" };
+const OFFER = { regular: 67, launch: 47, total: 10, soldOutsideCode: 1, code: "EARLYBIRD",
+  endsAt: "2026-12-15T21:59:59Z" }; // end of Dec 15 in South Africa (SAST); after this buyers pay the full price
 
 // The EARLYBIRD promotion code in Stripe IS the launch offer: it gives $47, and its redemption count is the
 // number of spots sold. Stripe turns it off by itself at max_redemptions, after which buyers pay $67.
@@ -36,7 +37,7 @@ async function getPromo(secret) {
 async function getPromoId(secret) {
   try {
     const p = await getPromo(secret);
-    return p && p.active ? p.id : null;
+    return p && p.active && Date.now() < Date.parse(OFFER.endsAt) ? p.id : null;
   } catch {
     return null;
   }
@@ -51,8 +52,8 @@ async function offer(request, env) {
     const p = await getPromo(env.STRIPE_SECRET_KEY);
     if (!p) return json(503, { error: "no_code" });
     const total = OFFER.total; // shown total; keep the code's max redemptions in Stripe at this number
-    const spotsLeft = p.active ? Math.max(0, total - OFFER.soldOutsideCode - (p.times_redeemed || 0)) : 0;
-    return json(200, { regular: OFFER.regular, launch: OFFER.launch, total, spotsLeft }, { "cache-control": "public, max-age=60" });
+    const spotsLeft = p.active && Date.now() < Date.parse(OFFER.endsAt) ? Math.max(0, total - OFFER.soldOutsideCode - (p.times_redeemed || 0)) : 0;
+    return json(200, { regular: OFFER.regular, launch: OFFER.launch, total, spotsLeft, endsAt: OFFER.endsAt }, { "cache-control": "public, max-age=60" });
   } catch (e) {
     console.error("offer lookup failed", e && e.message);
     return json(503, { error: "unavailable" });

@@ -526,3 +526,4 @@ h3 { font-size: 1.3rem; letter-spacing: -.015em; line-height: 1.2; }
 .plan .progress { margin-top: 14px; }
 
 [hidden] { display: none !important; }
+.countdown { margin: 10px 0 0; font-size: .92rem; color: var(--muted); } .countdown b { color: var(--ink); font-variant-numeric: tabular-nums; }

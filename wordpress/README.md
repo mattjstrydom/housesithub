@@ -26,5 +26,5 @@ EduPress takes its look from `--thim-*` CSS variables (Customizer) and Elementor
 
 - **Hard-coded Elementor colours.** Sections built with their own colours in Elementor (hero blocks, banners) won't pick up the variables. Spot-check pages and fix those in the editor.
 - **Logo.** The header and footer logo images are hidden and replaced by live text plus the coral paper plane. To use an image logo instead, delete the "Wordmark" block and upload one in Customizer > Site Identity.
-- **Price display.** The course list shows $67 crossed out, $47.00 now, which matches the launch price. When the first 25 spots are gone, update the price in LearnPress too. That is a LearnPress setting, not CSS.
+- **Price display.** The course list shows $67 crossed out, $47.00 now, which matches the launch price. When the first 10 spots are gone, update the price in LearnPress too. That is a LearnPress setting, not CSS.
 - Selectors target LearnPress 4.4 and EduPress 1.0.9 markup. After a major update, re-check the course card and lesson screens.
