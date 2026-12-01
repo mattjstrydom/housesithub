@@ -57,8 +57,8 @@
 .co-total dt { font-weight: 700; color: var(--ink); }
 .co-total b { font: 650 1.7rem/1 var(--font-display); color: var(--ink); }
 .co-total small { color: var(--muted); font-size: .8rem; }
-.co-timer { margin: 16px 0 0; padding: 10px 14px; border-radius: var(--r-sm); background: var(--sage); color: var(--ink); font-size: .92rem; text-align: center; }
-.co-timer b { font-variant-numeric: tabular-nums; }
+.co-spots { margin: 16px 0 0; padding: 10px 14px; border-radius: var(--r-sm); background: var(--sage); color: var(--ink); font-size: .92rem; text-align: center; }
+.co-spots b { font-variant-numeric: tabular-nums; }
 
 .co-guarantee { display: grid; grid-template-columns: 28px 1fr; gap: 14px; padding: 18px 22px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); }
 .co-guarantee svg { color: var(--accent); margin-top: 2px; }

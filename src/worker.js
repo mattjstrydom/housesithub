@@ -8,7 +8,6 @@ function json(status, body, extra) {
 }
 
 const COURSE_PRODUCT_ID = "prod_UxeARD5xcwcojV";
-const BF_ENDS_AT = Date.parse("2026-12-01T04:59:59Z"); // keep in sync with index.html
 
 const SITE_ORIGIN = "https://www.housesithub.com";
 // Cache the promo lookup so each click doesn't cost two Stripe round trips.
@@ -28,16 +27,13 @@ async function findActivePromo(secret, code) {
   return null;
 }
 
-// Active promotion code to apply automatically: BLACKFRIDAY first, then EARLYBIRD, else none.
+// Launch price: the EARLYBIRD promotion code ($47) is applied automatically while it is active in Stripe.
+// When it is deactivated (for example after the first 20 sales) buyers pay the regular $67.
 async function getPromoId(secret) {
   try {
     if (Date.now() - promoCache.at > 5 * 60 * 1000) {
-      const bf = await findActivePromo(secret, "BLACKFRIDAY");
-      const id = bf || (await findActivePromo(secret, "EARLYBIRD"));
-      if (!bf && Date.now() <= BF_ENDS_AT) {
-        // The page advertises $10 during Black Friday; without this code the buyer sees a higher price.
-        console.error("BLACKFRIDAY promotion code missing or inactive in Stripe; falling back to", id ? "EARLYBIRD" : "full price");
-      }
+      const id = await findActivePromo(secret, "EARLYBIRD");
+      if (!id) console.error("EARLYBIRD promotion code is missing or inactive in Stripe; buyers will be charged the full price");
       promoCache = { id, at: Date.now() };
     }
     return promoCache.id;

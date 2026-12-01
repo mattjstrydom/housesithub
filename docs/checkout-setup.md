@@ -1,7 +1,7 @@
 # Custom checkout: setup and go-live
 
 `checkout.html` is a branded payment page built on Stripe Elements (Checkout Sessions, `ui_mode=elements`).
-It sells the same product at the same price and applies the same BLACKFRIDAY / EARLYBIRD code as before.
+It sells the same product at the same price and applies the EARLYBIRD launch code ($47) automatically while it is active.
 Until you flip the switch below, the site still sends buyers to the hosted Stripe page.
 
 ## 1. Add the publishable key (once)

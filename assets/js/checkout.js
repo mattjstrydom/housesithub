@@ -3,7 +3,6 @@
    the visitor is sent to the hosted Stripe Checkout instead, so a problem here never blocks a sale. */
 (function () {
   var REGULAR = 67;                                    // shown struck through only when a discount applies
-  var BF_ENDS_AT = Date.parse('2026-12-01T04:59:59Z'); // keep in sync with index.html and the Worker
   var STRIPE_JS = 'https://js.stripe.com/endive/stripe.js';
   var $ = function (id) { return document.getElementById(id); };
   window.dataLayer = window.dataLayer || [];
@@ -12,7 +11,7 @@
     loading: $('co-loading'), form: $('co-form'), fallback: $('co-fallback'), error: $('co-error'),
     pay: $('co-pay'), total: $('co-total'), sumTotal: $('co-sum-total'), regular: $('co-regular'),
     rowRegular: $('co-row-regular'), rowDiscount: $('co-row-discount'), discount: $('co-discount'),
-    timerWrap: $('co-timer-wrap'), timer: $('co-timer'), sum: $('co-sum')
+    spots: $('co-spots'), sum: $('co-sum')
   };
 
   // Summary open on desktop, collapsed (total still visible) on phones
@@ -87,8 +86,7 @@
       els.regular.textContent = money(REGULAR);
       els.discount.textContent = '−' + money(REGULAR - total);
     }
-    var live = discounted && Date.now() <= BF_ENDS_AT;
-    els.timerWrap.hidden = !live;
+    els.spots.hidden = !discounted;
 
     if (!tracked && total !== null) {
       tracked = true;
@@ -96,15 +94,6 @@
         items: [{ item_name: 'Learn How to House Sit', price: total, quantity: 1 }] });
     }
   }
-
-  function tick() {
-    var left = Math.max(0, BF_ENDS_AT - Date.now());
-    var s = Math.floor(left / 1000), p = function (n) { return String(n).padStart(2, '0'); };
-    var d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60);
-    els.timer.textContent = d > 0 ? d + 'd ' + p(h) + 'h ' + p(m) + 'm' : p(h) + ':' + p(m) + ':' + p(s % 60);
-  }
-  setInterval(tick, 1000);
-  tick();
 
   // ---------- Stripe Elements ----------
   var appearance = {
