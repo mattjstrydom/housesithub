@@ -21,13 +21,17 @@ let promoCache = { promo: null, at: 0 };
 
 async function getPromo(secret) {
   if (Date.now() - promoCache.at < 60 * 1000) return promoCache.promo;
-  const res = await fetch(
-    "https://api.stripe.com/v1/promotion_codes?code=" + encodeURIComponent(OFFER.code) + "&limit=1",
-    { headers: { Authorization: "Bearer " + secret } },
-  );
-  if (!res.ok) throw new Error("promo lookup " + res.status);
-  const body = await res.json();
-  const promo = (body.data && body.data[0]) || null;
+  // Prefer an active code (a replaced or retired code with the same name must not hide it); fall back to any, to detect sold out.
+  const find = async (active) => {
+    const res = await fetch(
+      "https://api.stripe.com/v1/promotion_codes?code=" + encodeURIComponent(OFFER.code) + (active ? "&active=true" : "") + "&limit=1",
+      { headers: { Authorization: "Bearer " + secret } },
+    );
+    if (!res.ok) throw new Error("promo lookup " + res.status);
+    const body = await res.json();
+    return (body.data && body.data[0]) || null;
+  };
+  const promo = (await find(true)) || (await find(false));
   if (!promo) console.error(OFFER.code + " promotion code does not exist in Stripe; buyers will be charged the full price");
   promoCache = { promo, at: Date.now() };
   return promo;
